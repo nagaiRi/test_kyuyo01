@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>給与計算業務フロー・進捗管理ツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <style>
+        @media print {
+            .no-print { display: none; }
+            body { background-color: white; padding: 0; }
+            .container { max-width: 100%; box-shadow: none; border: none; }
+        }
+        .row-phase-1 { border-left: 4px solid #3b82f6; }
+        .row-phase-2 { border-left: 4px solid #10b981; }
+        .row-phase-3 { border-left: 4px solid #f59e0b; }
+        .row-phase-4 { border-left: 4px solid #8b5cf6; }
+        input[type="date"]::-webkit-inner-spin-button,
+        input[type="date"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
+        .form-input { border-bottom: 1px solid transparent; transition: all 0.2s; }
+        .form-input:focus { border-bottom: 1px solid #3b82f6; outline: none; background: #f8fafc; }
+        .mermaid { display: flex; justify-content: center; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-2 md:p-6">
+
+    <div class="max-w-[1400px] mx-auto container bg-white rounded-xl shadow-xl p-4 md:p-8 overflow-hidden">
+        
+        <!-- ヘッダー -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b pb-6">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="clipboard-check" class="text-blue-600"></i>
+                    給与計算業務 完全進捗管理シート
+                </h1>
+                <p class="text-slate-500 text-sm mt-1">
+                    社員数: 600名 | 締日: 末日 | 勤怠確定: 翌5日 | 支払: 15日
+                </p>
+            </div>
+            <div class="flex gap-2 no-print">
+                <button onclick="window.print()" class="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition">
+                    <i data-lucide="printer" class="w-4 h-4"></i> 印刷用レイアウト
+                </button>
+                <button class="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition">
+                    <i data-lucide="save" class="w-4 h-4"></i> 状態を保存
+                </button>
+            </div>
+        </div>
+
+        <!-- フローチャートセクション -->
+        <div class="mb-10 no-print">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                    <i data-lucide="git-branch" class="w-4 h-4"></i> 業務プロセス・ダイアグラム
+                </h2>
+                <span class="text-[10px] text-slate-400">※工程をクリックして詳細を確認可能（予定）</span>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-6 border border-slate-100 overflow-x-auto">
+                <div class="mermaid">
+                graph LR
+                    S1((開始)) --> P1[1.締日前業務]
+                    P1 --> P2[2.送信日前業務]
+                    P2 --> P3[3.支払日まで]
+                    P3 --> P4[4.支払日以降]
+                    P4 --> END((完了))
+
+                    subgraph "Step 2: 重要チェック期間"
+                    P2 --- W{Wチェック}
+                    W -- 不備あり --> P2
+                    end
+
+                    style P1 fill:#eff6ff,stroke:#3b82f6,stroke-width:2px
+                    style P2 fill:#ecfdf5,stroke:#10b981,stroke-width:2px
+                    style P3 fill:#fffbeb,stroke:#f59e0b,stroke-width:2px
+                    style P4 fill:#faf5ff,stroke:#8b5cf6,stroke-width:2px
+                    style W fill:#fff1f2,stroke:#e11d48
+                </div>
+            </div>
+        </div>
+
+        <!-- 管理テーブル -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[1200px]">
+                <thead>
+                    <tr class="bg-slate-800 text-white">
+                        <th class="p-3 text-xs font-bold uppercase w-24">フェーズ</th>
+                        <th class="p-3 text-xs font-bold uppercase w-72">業務内容</th>
+                        <th class="p-3 text-xs font-bold uppercase bg-blue-700 w-32">一次：担当者</th>
+                        <th class="p-3 text-xs font-bold uppercase bg-blue-700 w-24 text-center">期日</th>
+                        <th class="p-3 text-xs font-bold uppercase bg-blue-700 w-28 text-center">完了日</th>
+                        <th class="p-3 text-xs font-bold uppercase bg-emerald-700 w-32">Wチェック：担当者</th>
+                        <th class="p-3 text-xs font-bold uppercase bg-emerald-700 w-24 text-center">期日</th>
+                        <th class="p-3 text-xs font-bold uppercase bg-emerald-700 w-28 text-center">完了日</th>
+                        <th class="p-3 text-xs font-bold uppercase w-48">備考（元データ等）</th>
+                    </tr>
+                </thead>
+                <tbody class="text-slate-700">
+                    <!-- 1. 締日前業務 -->
+                    <tr class="row-phase-1 border-b border-slate-100 hover:bg-blue-50/30 transition-colors">
+                        <td rowspan="18" class="p-3 font-bold text-blue-700 bg-blue-50/50 align-top text-xs">1.締日前</td>
+                        <td class="p-3 text-sm">各種問い合わせを給与メモに登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1" placeholder="担当名"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1" placeholder="担当名"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">給与メモ</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">住宅控除データ作成</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">持株会データ作成</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">携帯データ加工</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">筑地様より受領</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">OS：新入社員登録・通知</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">上司通知含</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">OS：退職3ヶ月経過社員削除</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">人事奉行：新入社員の登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">給与メモ：新入社員給与内訳登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm font-medium">人事奉行：退職者の退職処理</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">入退社一覧より</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">人事奉行：異動者の所属・役職変更</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">入退社一覧より</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">人事奉行：社保月額標準登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">該当月加入者</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">給与奉行：月次更新の実行</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm font-semibold">給与奉行：住宅/携帯/持株会登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">人事奉行：通勤費変更の登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">共友会控除の確認・登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">給与奉行：前月ミス修正データ登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">前月ミスの給与データ</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b border-slate-100">
+                        <td class="p-3 text-sm">給与奉行：先月問い合わせ分振込確認</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-1 border-b-2 border-slate-300">
+                        <td class="p-3 text-sm font-bold bg-blue-50">給与奉行：給与メモ内容の全登録</td>
+                        <td class="p-2 bg-blue-50"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400 bg-blue-50">/</td>
+                        <td class="p-2 text-center bg-blue-50"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2 bg-blue-50"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400 bg-blue-50">/</td>
+                        <td class="p-2 text-center bg-blue-50"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400 bg-blue-50">-</td>
+                    </tr>
+
+                    <!-- 2. 送信日前業務 -->
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td rowspan="14" class="p-3 font-bold text-emerald-700 bg-emerald-50/50 align-top text-xs">2.送信日前</td>
+                        <td class="p-3 text-sm">勤怠データ登録（TOTより）</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs font-bold text-red-500">翌月5日</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400 italic">5日確定</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm text-emerald-800">経費精算データの登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm">当月入社/退職社員の日割り計算</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">給与メモ入力</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm">中途1年未満の給与変更/日割り</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm">差押額の計算・登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm">拠点変動/パート通勤費計算</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">リモート併用者等</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm font-semibold">インセンティブ発生確認・登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm">松戸買取（星野様）出来高/有休</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100">
+                        <td class="p-3 text-sm">パート特別休暇手当の確認/登録</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100 bg-emerald-50/20">
+                        <td class="p-3 text-sm font-bold italic">Wチェック用：賃金台帳印刷</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-emerald-600">全員分/過去1年</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b border-slate-100 bg-emerald-50/20">
+                        <td class="p-3 text-sm font-bold italic">Wチェック用：給与確認データ作成</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-emerald-600">元データ付合</td>
+                    </tr>
+                    <tr class="row-phase-2 border-b-2 border-slate-300 bg-emerald-100/50">
+                        <td class="p-3 text-sm font-black text-emerald-900 underline">【重要】Wチェック実施・修正</td>
+                        <td class="p-2 text-center text-slate-400 font-bold">---</td>
+                        <td class="p-2 text-center text-slate-400 font-bold">---</td>
+                        <td class="p-2 text-center text-slate-400 font-bold">---</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1 border-b-emerald-400" placeholder="一次以外が実施"></td>
+                        <td class="p-2 text-center text-xs font-bold text-red-600">3営業日前</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-emerald-900 font-bold italic">銀行送信日基準</td>
+                    </tr>
+
+                    <!-- 3. 支払日まで -->
+                    <tr class="row-phase-3 border-b border-slate-100">
+                        <td rowspan="4" class="p-3 font-bold text-amber-700 bg-amber-50/50 align-top text-xs">3.支払日まで</td>
+                        <td class="p-3 text-sm">OS連携用データ作成（給与奉行）</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-3 border-b border-slate-100">
+                        <td class="p-3 text-sm">OSへ明細データアップロード</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-3 border-b border-slate-100">
+                        <td class="p-3 text-sm font-semibold text-amber-900">役員用給与明細の印刷</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">非OS対象</td>
+                    </tr>
+                    <tr class="row-phase-3 border-b-2 border-slate-300">
+                        <td class="p-3 text-sm">各部署への給与データ配信</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">15日当日</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+
+                    <!-- 4. 支払日以降 -->
+                    <tr class="row-phase-4 border-b border-slate-100">
+                        <td rowspan="10" class="p-3 font-bold text-purple-700 bg-purple-50/50 align-top text-xs">4.支払日以降</td>
+                        <td class="p-3 text-sm">経理提出：支給控除一覧表</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">15日以降</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-4 border-b border-slate-100">
+                        <td class="p-3 text-sm">経理提出：住民税データ</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-4 border-b border-slate-100">
+                        <td class="p-3 text-sm">経理提出：持株会データ</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-4 border-b border-slate-100 bg-purple-50/20">
+                        <td class="p-3 text-sm font-semibold">給与ミス修正（追加振込等）</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">随時</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-purple-600">OS再発行等注意</td>
+                    </tr>
+                    <tr class="row-phase-4 border-b border-slate-100">
+                        <td class="p-3 text-sm">問い合わせ・ミス一覧への記載</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-4 border-b border-slate-100">
+                        <td class="p-3 text-sm">退職処理：源泉/合意書送付</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">代表印押印済</td>
+                    </tr>
+                    <tr class="row-phase-4 border-b border-slate-100">
+                        <td class="p-3 text-sm">退職処理：健保・厚年喪失手続</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-4 border-b border-slate-100">
+                        <td class="p-3 text-sm italic">退職処理：雇用保険喪失手続</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">-</td>
+                    </tr>
+                    <tr class="row-phase-4 hover:bg-slate-50">
+                        <td class="p-3 text-sm">退職処理：住民税切替手続</td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-2"><input type="text" class="w-full text-sm form-input p-1"></td>
+                        <td class="p-2 text-center text-xs text-slate-400">/</td>
+                        <td class="p-2 text-center"><input type="date" class="text-xs form-input p-1"></td>
+                        <td class="p-3 text-[11px] text-slate-400">特別→普通徴収</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ガイドライン -->
+        <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 no-print text-[11px]">
+            <div class="p-4 bg-red-50 rounded-lg border border-red-100">
+                <h4 class="font-bold text-red-800 flex items-center gap-1 mb-1">
+                    <i data-lucide="shield-alert" class="w-3 h-3"></i> 鉄則
+                </h4>
+                <p class="text-red-700 leading-relaxed">
+                    一次作業者とWチェック者は必ず別人であること。<br>
+                    全データは「元データ（TOT、筑地様データ等）」と「奉行入力値」を必ず付け合わせること。
+                </p>
+            </div>
+            <div class="p-4 bg-slate-100 rounded-lg border border-slate-200">
+                <h4 class="font-bold text-slate-700 flex items-center gap-1 mb-1">
+                    <i data-lucide="calendar" class="w-3 h-3"></i> デッドライン
+                </h4>
+                <p class="text-slate-600 leading-relaxed">
+                    翌5日：勤怠データ確定（TOT）<br>
+                    支払3営業日前：銀行データ送信（厳守）
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // LucideアイコンとMermaidの初期化
+        lucide.createIcons();
+        mermaid.initialize({ startOnLoad: true, theme: 'neutral', flowchart: { useMaxWidth: true, htmlLabels: true } });
+    </script>
+</body>
+</html>
